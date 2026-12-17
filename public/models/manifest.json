@@ -1,0 +1,32 @@
+{
+  "default": "v0-heuristic",
+  "models": [
+    {
+      "id": "v0-heuristic",
+      "name": "v0 · Shortest-Path Baseline",
+      "rating": 1000,
+      "type": "heuristic",
+      "file": null,
+      "supportedSizes": [9, 10, 11],
+      "description": "0-1 BFS potential + PVS/LMR Alpha-Beta (no neural weights)"
+    },
+    {
+      "id": "v1-fcn-9x9",
+      "name": "v1 · Transferable FCN",
+      "rating": 1350,
+      "type": "fcn-bin",
+      "file": "models/v1_fcn.bin",
+      "supportedSizes": [9, 10, 11],
+      "description": "5-layer size-agnostic FCN weights"
+    },
+    {
+      "id": "v2-resnet-pvs",
+      "name": "v2 · Hex-ResNet + PVS",
+      "rating": 1550,
+      "type": "fcn-bin",
+      "file": "models/v2_resnet.bin",
+      "supportedSizes": [9, 10, 11],
+      "description": "Hex-masked ResNet + Dual Avg/Max Pool trained with 2-ply search"
+    }
+  ]
+}

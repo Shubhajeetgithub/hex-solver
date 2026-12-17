@@ -1,0 +1,6 @@
+node_modules/
+dist/
+emsdk/
+engine/tests/*.exe
+engine/tests/*.o
+.DS_Store
