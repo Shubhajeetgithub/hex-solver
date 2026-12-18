@@ -137,6 +137,16 @@ public:
         return evaluate_shortest_path(board);
     }
 
+    // Fast search evaluation: applies loaded neural weights at shallow plies (ply <= 2)
+    // as a strategic evaluation over 0-1 BFS, keeping deep tactical search at full speed.
+    int evaluate_at_ply(const HexBoard& board, int ply) const {
+        int sp = evaluate_shortest_path(board);
+        if (has_weights_ && ply <= 2) {
+            return sp + (evaluate_fcn(board) / 180);
+        }
+        return sp;
+    }
+
     // Deterministic 0-1 BFS shortest-path potential difference
     int evaluate_shortest_path(const HexBoard& board) const {
         const Player me = board.to_move;
@@ -320,11 +330,21 @@ private:
                         for (uint32_t ic = 0; ic < in_c; ++ic) {
                             const float* w = &layer.weights[((oc * in_c + ic) * 9)];
                             const float* in_plane = &cur[ic * pad_cells];
-                            for (int kr = -1; kr <= 1; ++kr) {
-                                int rr = pr + kr;
-                                const float* row_ptr = &in_plane[rr * p + pc];
-                                const float* wk = &w[(kr + 1) * 3];
-                                sum += row_ptr[-1] * wk[0] + row_ptr[0] * wk[1] + row_ptr[1] * wk[2];
+                            if (is_resnet) {
+                                // 7-tap Hex-masked 3x3 (skips non-Hex corners (-1,-1) and (+1,+1))
+                                const float* r_top = &in_plane[(pr - 1) * p + pc];
+                                const float* r_mid = &in_plane[pr * p + pc];
+                                const float* r_bot = &in_plane[(pr + 1) * p + pc];
+                                sum += r_top[0] * w[1] + r_top[1] * w[2]
+                                     + r_mid[-1] * w[3] + r_mid[0] * w[4] + r_mid[1] * w[5]
+                                     + r_bot[-1] * w[6] + r_bot[0] * w[7];
+                            } else {
+                                for (int kr = -1; kr <= 1; ++kr) {
+                                    int rr = pr + kr;
+                                    const float* row_ptr = &in_plane[rr * p + pc];
+                                    const float* wk = &w[(kr + 1) * 3];
+                                    sum += row_ptr[-1] * wk[0] + row_ptr[0] * wk[1] + row_ptr[1] * wk[2];
+                                }
                             }
                         }
                         const size_t out_idx = (static_cast<size_t>(oc) * p + pr) * p + pc;

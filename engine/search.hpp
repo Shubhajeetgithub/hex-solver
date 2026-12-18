@@ -82,6 +82,7 @@ public:
                     threats[threat_count++] = m;
                 }
             }
+            board.to_move = me;
         }
         if (threat_count == 1) {
             return threats[0];
@@ -205,13 +206,45 @@ private:
             }
         }
 
-        // Check if `idx` is a shared carrier of an opponent's 2-bridge where the other carrier is occupied by `me`
-        // (i.e. urgent defense of opponent's virtual connection, or completing our own bridge carrier)
+        // Urgent 2-bridge carrier defense: if `idx` is a shared neighbor of two of `me`'s
+        // stones forming a 2-bridge whose other carrier was intruded by `opp`, prioritize `idx`.
+        Bitboard128 nb_my = board.geo.neighbors[idx] & my_stones;
+        Bitboard128 m_scan = nb_my;
+        while (!m_scan.empty()) {
+            int s1 = m_scan.pop_lsb();
+            const int bcnt = board.geo.bridge_count[s1];
+            for (int i = 0; i < bcnt; ++i) {
+                const BridgeLink& bl = board.geo.bridges[s1][i];
+                if (my_stones.test(bl.partner)) {
+                    if (bl.carrier1 == idx && opp_stones.test(bl.carrier2)) {
+                        score += 220;
+                    } else if (bl.carrier2 == idx && opp_stones.test(bl.carrier1)) {
+                        score += 220;
+                    }
+                }
+            }
+        }
+
+        // Intrude on opponent's open 2-bridge
         Bitboard128 nb_opp = board.geo.neighbors[idx] & opp_stones;
+        Bitboard128 o_scan = nb_opp;
+        while (!o_scan.empty()) {
+            int o1 = o_scan.pop_lsb();
+            const int bcnt = board.geo.bridge_count[o1];
+            for (int i = 0; i < bcnt; ++i) {
+                const BridgeLink& bl = board.geo.bridges[o1][i];
+                if (opp_stones.test(bl.partner)) {
+                    if ((bl.carrier1 == idx && !occ.test(bl.carrier2)) ||
+                        (bl.carrier2 == idx && !occ.test(bl.carrier1))) {
+                        score += 45;
+                    }
+                }
+            }
+        }
+
         if (!nb_opp.empty()) {
             score += nb_opp.popcount() * 14;
         }
-        Bitboard128 nb_my = board.geo.neighbors[idx] & my_stones;
         if (!nb_my.empty()) {
             score += nb_my.popcount() * 12;
         }
@@ -292,7 +325,7 @@ private:
         }
 
         if (depth <= 0 || ply >= MAX_PLY) {
-            return eval.evaluate(board);
+            return eval.evaluate_at_ply(board, ply);
         }
 
         // Probe Transposition Table
@@ -315,7 +348,7 @@ private:
 
         Bitboard128 empty = board.empty_cells();
         if (empty.empty()) {
-            return eval.evaluate(board);
+            return eval.evaluate_at_ply(board, ply);
         }
 
         // 1-ply immediate win & forced-block check at internal nodes
@@ -349,6 +382,7 @@ private:
                     if (threat_cnt >= 2) break;
                 }
             }
+            board.to_move = me;
             if (threat_cnt == 1) {
                 moves[0] = threat_move;
                 forced_count = 1;

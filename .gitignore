@@ -1,6 +1,10 @@
 node_modules/
 dist/
 emsdk/
+models_cache/
 engine/tests/*.exe
 engine/tests/*.o
 .DS_Store
+**/__pycache__
+engine/cache/
+engine/gtp_logs/
